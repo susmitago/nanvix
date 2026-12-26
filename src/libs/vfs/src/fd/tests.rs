@@ -1760,6 +1760,38 @@ fn open_follows_ancestor_changes() {
     forget_processes(&[pid]);
 }
 
+/// Tests that removing a file through a path that ends with a separator fails and keeps the file,
+/// because such a path has to name a directory.
+#[test]
+fn unlink_trailing_separator_requires_directory() {
+    let _guard = FORK_TEST_GUARD.lock();
+    init_vfs();
+    let pid: ProcessIdentifier = ProcessIdentifier::from(0x7445);
+    set_current_process(pid);
+    let mount: &str = "/unlink-separator";
+    crate::state::create_mount(mount, crate::state::MIN_FAT_SIZE).expect("create mount");
+
+    let create_flags: c_int = file_access_mode::O_RDWR | file_creation_flags::O_CREAT;
+    let fd: c_int = vfs_open("/unlink-separator/file", create_flags).expect("create file");
+    vfs_close(fd).expect("close file");
+    vfs_mkdir("/unlink-separator/directory").expect("create directory");
+
+    for path in ["/unlink-separator/file/", "/unlink-separator/file//"] {
+        assert_eq!(
+            vfs_unlink(path),
+            Err(Fat32Error::NotADirectory),
+            "a trailing separator should require a directory"
+        );
+    }
+    assert_eq!(vfs_unlink("/unlink-separator/missing/"), Err(Fat32Error::NotFound));
+    assert_eq!(vfs_unlink("/unlink-separator/directory/"), Err(Fat32Error::NotAFile));
+
+    vfs_unlink("/unlink-separator/file").expect("unlink the file that was kept");
+    vfs_rmdir("/unlink-separator/directory/").expect("remove directory");
+    crate::state::unmount(mount).expect("unmount filesystem");
+    forget_processes(&[pid]);
+}
+
 /// Tests that an open that requires a directory, or that executes a file, reports why the path
 /// cannot be opened instead of creating it, and that an exclusive creation fails once it exists.
 #[test]

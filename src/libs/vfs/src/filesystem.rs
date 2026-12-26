@@ -591,6 +591,7 @@ pub(crate) fn rmdir(path: AnchoredPath) -> Result<(), Fat32Error> {
 /// - [`Fat32Error::ReadOnly`] if the mount is read-only.
 /// - [`Fat32Error::NotFound`] if file doesn't exist.
 /// - [`Fat32Error::NotAFile`] if path is a directory.
+/// - [`Fat32Error::NotADirectory`] if path ends with a separator and names a file.
 /// - [`Fat32Error::PermissionDenied`] if path names an existing synthetic namespace entry.
 pub(crate) fn unlink(path: AnchoredPath) -> Result<(), Fat32Error> {
     let path: VfsResolvedPath = VfsResolvedPath::new(path)?;
@@ -610,6 +611,10 @@ pub(crate) fn unlink(path: AnchoredPath) -> Result<(), Fat32Error> {
         }
 
         check_writable(mount)?;
+        // Normalization drops trailing slashes, so enforce the directory requirement here.
+        if path.has_trailing_separator() && !mount.stat(&fat_path.path)?.is_dir() {
+            return Err(Fat32Error::NotADirectory);
+        }
         mount.fat().unlink(&fat_path.path)?;
         state.identities_mut().remove(&name);
         Ok(())

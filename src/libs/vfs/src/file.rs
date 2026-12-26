@@ -110,7 +110,8 @@ pub fn rmdir(path: &str) -> Result<(), Fat32Error> {
 ///
 /// # Errors
 ///
-/// Returns an error when the path is invalid, names a directory, or belongs to a read-only mount.
+/// Returns an error when the path is invalid, names a directory, ends with a separator but does not
+/// name a directory, or belongs to a read-only mount.
 pub fn unlink(path: &str) -> Result<(), Fat32Error> {
     filesystem::unlink(anchored(path)?)
 }
